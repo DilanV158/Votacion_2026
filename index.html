@@ -41,6 +41,7 @@ input{width:100%;background:var(--chip);color:var(--tx);border:1px solid var(--b
 .tapb{background:radial-gradient(circle,var(--pri2),var(--pri));cursor:pointer}.tapb:active{transform:scale(.93)}
 .rfb.red{background:#d32f2f}.rfb.green{background:#2e7d32}.rfb.dq{background:#555}
 ol{text-align:left;max-width:640px;margin:12px auto;padding-left:22px}li{margin:8px 0}
+.cf{position:fixed;top:-40px;font-size:1.7rem;z-index:9;pointer-events:none;animation:fall linear forwards}@keyframes fall{to{transform:translateY(112vh) rotate(540deg)}}
 </style></head><body>
 <div class="me" id="me" hidden onclick="chg()"></div>
 <div id="app"><div class="c m">Conectando…</div></div>
@@ -68,6 +69,7 @@ var myTaps=0,elim=false,rfDone=false,goSpoken=0,warnK='',lastNp=0,NARR=true,voic
 var tok=localStorage.getItem('tok');if(!tok){tok=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('tok',tok)}
 try{me=JSON.parse(localStorage.getItem('vme'));if(!me||!me.a||!me.n)me=null}catch(x){me=null}
 function e(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function confetti(){var E=['🎉','🎊','⭐','💰','🔥','🏆'];for(var i=0;i<45;i++){var c=document.createElement('span');c.className='cf';c.textContent=E[i%E.length];c.style.left=Math.random()*100+'vw';c.style.animationDuration=(2+Math.random()*2.5)+'s';c.style.animationDelay=Math.random()*.8+'s';document.body.appendChild(c);setTimeout(function(x){x.remove()},6000,c)}}
 function say(t){$('app').innerHTML='<div class="c m">'+t+'</div>';vk=''}
 function updMe(){var m=$('me');if(H||!me){m.hidden=true;document.body.classList.remove('g');return}m.hidden=false;document.body.classList.add('g');m.innerHTML='<span class="av">'+e(me.a)+'</span>'+e(me.n)}
 function chg(){if(H||!confirm('¿Cambiar de personaje?'))return;me=null;localStorage.removeItem('vme');vk='';updMe();if(S)render()}
@@ -76,13 +78,15 @@ function chg(){if(H||!confirm('¿Cambiar de personaje?'))return;me=null;localSto
 function pickVoice(){var v=speechSynthesis.getVoices();voice=v.filter(function(x){return /es[-_]MX/i.test(x.lang)})[0]||v.filter(function(x){return /^es/i.test(x.lang)})[0]||null}
 if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
 function clean(s){return String(s).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u200D]/gu,'').replace(/\s+/g,' ').trim()}
-function speak(t,now){if(!H||!NARR||!window.speechSynthesis)return;try{if(now)speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(clean(t));u.lang='es-MX';if(voice){u.voice=voice;u.lang=voice.lang}u.rate=.9;u.pitch=.5;u.volume=1;speechSynthesis.speak(u)}catch(x){}}
+function speak(t,now){if(!H||!NARR||!window.speechSynthesis)return;try{if(now)speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(clean(t));u.lang='es-MX';if(voice){u.voice=voice;u.lang=voice.lang}u.rate=1.12;u.pitch=1.15;u.volume=1;speechSynthesis.speak(u)}catch(x){}}
 function narrate(d){if(!H)return;var q=d.q,t='';
- if(d.ph==='vote')t=d.rv?'¡Desempate! Solo los finalistas siguen en pie. Voten de nuevo. Tienen '+d.dur+' segundos.':'Pregunta número '+(d.idx+1)+'. '+q.c+'. '+q.t+' ... El destino de la familia está en sus manos. Tienen '+d.dur+' segundos.';
- else if(d.ph==='tie')t='¡Empate! Los dioses no se ponen de acuerdo. Anfitrión, el destino te pide una decisión: ¿volver a votar, o un duelo al azar?';
- else if(d.ph==='game')t={ruleta:'La ruleta del destino comenzará a girar. ¡Que la suerte decida!',taps:'Duelo de dedos. Prepárense. Tres... dos... uno... ¡Toquen, toquen, toquen!',reflejos:'Duelo de reflejos. Esperen la luz verde. Quien se adelante, quedará fuera.'}[d.gk];
- else if(d.ph==='win')t=d.wv?(d.how?'Tras el duelo, ':'Los votos han hablado... ')+'¡el elegido es... '+d.wt+'! '+(d.how?'':'Con '+d.wv+' votos. ')+'¡Logro desbloqueado!':'Nadie votó. El silencio reina.';
- else if(d.ph==='end')t='Así termina la noche. Los campeones han sido coronados. ¡Gracias por jugar, familia!';
+ if(d.ph==='vote'){if(d.rv)t=rnd(['¡Desempate, vamos! Solo quedan los finalistas. ¡Voten otra vez! Tienen '+d.dur+' segundos.','¡Esto se puso intenso! Los finalistas se la juegan. ¡Voten ya! '+d.dur+' segundos.']);
+  else t=(d.idx===0?'¡Hola familia! Hoy hacemos el reto de votaciones más grande de la historia, y todos los votos son anónimos. ¡Vamos! ':'')+'Reto número '+(d.idx+1)+'. '+q.c+'. '+q.t+' ¡Tienen '+d.dur+' segundos! ¡Voten, voten, voten!'}
+ else if(d.ph==='tie')t='¡¡NO PUEDE SER!! ¡Tenemos un empate! Esto es una locura. Anfitrión, ¿volvemos a votar o nos vamos a un mini juego? ¡Tú decides!';
+ else if(d.ph==='game')t={ruleta:'¡La ruleta decide! ¿Quién se salvará? ¡Que gire la ruleta!',taps:'¡Duelo de dedos! Quien toque más rápido se lleva todo. Tres... dos... uno... ¡Toquen, toquen, toquen, a máxima velocidad!',reflejos:'¡Duelo de reflejos! Cuando la pantalla se ponga verde, ¡toquen! Pero si se adelantan... ¡quedan eliminados! Atentos...'}[d.gk];
+ else if(d.ph==='win'){if(!d.wv)t='¡Nadie votó! ¿Están dormidos? ¡Despierten, familia!';
+  else{var k=vk;speak('¡Y el ganador '+(d.how?'del duelo':'del reto')+' es...',1);setTimeout(function(){if(vk===k)speak('¡'+d.wt+'! '+(d.how?'':'¡Con '+d.wv+' votos! ')+'¡Increíble! ¡Logro desbloqueado!',0)},2300);return}}
+ else if(d.ph==='end')t='¡Y ese fue el último reto! ¡Esto fue ÉPICO! Gracias por jugar, familia. ¡Nos vemos en el próximo reto! ¡Vamos!';
  if(t)speak(t,1)}
 
 /* ===== ANFITRIÓN: guarda votos, decide fases y manda el estado ===== */
@@ -158,7 +162,7 @@ function got(d){S=d;var k2=d.ph+d.idx+(d.rv||0);if(k2!==lastK){mine=-1;lastK=k2}
 function plH(l,id){var s=l.indexOf(' ');return '<div class="pl" id="'+id+'"><span class="av">'+e(l.slice(0,s))+'</span>'+e(l.slice(s+1))+'</div>'}
 function optH(n,i,t){var s=n.indexOf(' ');return '<'+t+' class="opt" data-i="'+i+'"><span class="av">'+e(n.slice(0,s))+'</span>'+e(n.slice(s+1))+'</'+t+'>'}
 function profH(){return '<div class="c"><h1>¡Bienvenido!</h1><p class="m">Elige tu personaje</p><div class="avs">'+AVS.map(function(a){return '<button data-a="'+a+'" class="'+(a===selAv?'sel':'')+'">'+a+'</button>'}).join('')+'</div><input id="nm" maxlength="14" placeholder="Tu nombre o apodo (vacío = te doy uno)"><button class="btn" id="go">Entrar</button></div>'}
-function lobbyH(){return '<div class="c"><h1>🗳️ Votación anónima</h1><p class="m">Escanea el código o entra al link desde tu teléfono:</p><div id="qr"></div><div class="url" id="url"></div><div class="code">'+e(code)+'</div><p class="big"><b id="pl">0</b> conectados</p><div class="pls" id="pls"></div></div><div class="card"><b>Categorías</b><div class="cats">'+CATS.map(function(x,i){return '<label><input type="checkbox" class="ck" value="'+i+'" checked>'+e(x.c)+'</label>'}).join('')+'</div><div class="two"><label>Segundos para votar<input id="tv" type="number" value="'+CFG.tv+'"></label><label>Segundos del logro<input id="tw" type="number" value="'+CFG.tw+'"></label></div><p><label><input type="checkbox" style="width:auto" '+(NARR?'checked':'')+' onchange="NARR=this.checked"> 🔊 Narrador épico</label> <button class="btn s" onclick="speak(\'Que comience la gran batalla familiar. ¡Que gane el mejor!\',1)">Probar voz</button></p><button class="btn" onclick="start()">▶ Empezar</button></div>'}
+function lobbyH(){return '<div class="c"><h1>🗳️ Votación anónima</h1><p class="m">Escanea el código o entra al link desde tu teléfono:</p><div id="qr"></div><div class="url" id="url"></div><div class="code">'+e(code)+'</div><p class="big"><b id="pl">0</b> conectados</p><div class="pls" id="pls"></div></div><div class="card"><b>Categorías</b><div class="cats">'+CATS.map(function(x,i){return '<label><input type="checkbox" class="ck" value="'+i+'" checked>'+e(x.c)+'</label>'}).join('')+'</div><div class="two"><label>Segundos para votar<input id="tv" type="number" value="'+CFG.tv+'"></label><label>Segundos del logro<input id="tw" type="number" value="'+CFG.tw+'"></label></div><p><label><input type="checkbox" style="width:auto" '+(NARR?'checked':'')+' onchange="NARR=this.checked"> 🔊 Narrador hiper emocionante</label> <button class="btn s" onclick="speak(\'¡Hola familia! ¡Hoy se viene el reto más grande de la historia! ¡Vamos!\',1)">Probar voz</button></p><button class="btn" onclick="start()">▶ Empezar</button></div>'}
 function voteH(d){var t=H?'div':'button',g=d.q.o.map(function(n,i){return optH(n,i,t)}).join('');
  return '<div class="top"><span class="badge">'+(d.rv?'🔁 DESEMPATE · ':'')+e(d.q.c)+' · '+(d.idx+1)+'/'+d.n+'</span><span class="timer" id="tm"></span></div><h2>'+e(d.q.t)+'</h2><div class="bar"><i id="pb"></i></div><div class="grid">'+g+'</div>'+(H?'<p class="big"><b id="vc"></b> de <b id="pl"></b> ya votaron</p><p class="c" style="border:0"><button class="btn" onclick="act(\'skip\')">⏭ Saltar</button></p>':'<p class="m" id="inf"></p>')}
 function tieH(d){return '<div class="c"><div class="trophy">⚖️</div><h1>¡EMPATE!</h1><div class="m">'+e(d.q.c)+' — '+e(d.q.t)+'</div><div class="pls">'+d.tied.map(function(l){return plH(l,'')}).join('')+'</div>'+(H?'<p class="m">Elige cómo desempatar (en <b id="tt"></b> s lo decide el destino):</p><button class="btn" onclick="act(\'revote\')">🔁 Volver a votar</button><button class="btn" onclick="act(\'mini\')">🎲 Mini juego al azar</button>':'<p class="m">El anfitrión decide cómo desempatar…</p>')+'</div>'}
@@ -170,14 +174,14 @@ function gameH(d){var isC=!H&&me&&d.cl.indexOf(me.a+' '+me.n)>=0,h='<div class="
 function winH(d){var h='<div class="c"><div class="trophy">🏆</div><span class="logro">¡LOGRO DESBLOQUEADO!</span><div class="m" style="margin-top:8px">'+e(d.q.c)+' — '+e(d.q.t)+'</div><div class="win">'+e(d.wt)+'</div><div class="m">'+(d.how?'Ganó el desempate: '+e(d.how):(d.wv?d.wv+' votos de '+d.tot:''))+'</div><div class="bar"><i id="pb"></i></div><div class="rank">';
  d.res.forEach(function(r){var p=Math.round(r[1]*100/d.tot);h+='<div class="row"><b>'+e(r[0])+'</b><div class="t"><i style="width:'+p+'%"></i></div><span>'+p+'%</span></div>'});return h+'</div></div>'}
 function endH(d){return '<div class="c"><h1>🎉 Resultados finales</h1><ol>'+d.fin.map(function(f){return '<li><b>'+e(f[0])+'</b><br>🏆 '+e(f[1])+(f[2]?' ('+f[2]+' votos)':'')+(f[3]?' · '+e(f[3]):'')+'</li>'}).join('')+'</ol>'+(H?'<button class="btn" onclick="act(\'reset\')">Volver al inicio</button>':'')+'</div>'}
-function build(){var d=S,h;myTaps=0;elim=false;rfDone=false;goSpoken=0;
+function build(){var d=S,h;if(d.ph==='win'&&d.wv)confetti();myTaps=0;elim=false;rfDone=false;goSpoken=0;
  if(d.ph==='lobby')h=H?lobbyH():'<div class="c"><h1>🎉 ¡Estás dentro!</h1><p class="m">Esperando a que el anfitrión empiece…<br>Tu voto es anónimo.</p><div class="pls" id="pls"></div></div>';
  else if(d.ph==='vote')h=voteH(d);else if(d.ph==='tie')h=tieH(d);else if(d.ph==='game')h=gameH(d);else if(d.ph==='win')h=winH(d);else h=endH(d);
  $('app').innerHTML=h;
  if(H&&d.ph==='lobby'){var u=location.href.split('#')[0]+'#'+code;$('url').textContent=u;if(window.QRCode)new QRCode($('qr'),{text:u,width:190,height:190})}}
 function upd(){var d=S;if($('pl'))$('pl').textContent=d.pl;if($('vc'))$('vc').textContent=d.vc;
  var pg=$('pls');if(pg){var h=(d.pls||[]).map(function(p){return '<div class="pl"><span class="av">'+e(p[0])+'</span>'+e(p[1])+'</div>'}).join('');if(pg.dataset.h!==h){pg.dataset.h=h;pg.innerHTML=h}}
- if(H&&d.ph==='lobby'){var np=(d.pls||[]).length;if(np>lastNp&&window.speechSynthesis&&!speechSynthesis.speaking)speak('Un nuevo desafiante: '+d.pls[np-1][1],0);lastNp=np}
+ if(H&&d.ph==='lobby'){var np=(d.pls||[]).length;if(np>lastNp&&window.speechSynthesis&&!speechSynthesis.speaking)speak(rnd(['¡Ya llegó ','¡Miren quién llegó: ','¡Bienvenido '])+d.pls[np-1][1]+'!',0);lastNp=np}
  if(!H&&d.ph==='vote'){document.querySelectorAll('.opt').forEach(function(b){b.classList.toggle('me2',+b.dataset.i===mine)});$('inf').textContent=mine>=0?'✅ Voto guardado. Puedes cambiarlo hasta que acabe el tiempo.':'Elige una opción. Tu voto es anónimo.'}
  if(d.ph==='game'){if(d.gk==='taps'){var mx=Math.max.apply(null,d.taps.concat([1]));d.taps.forEach(function(v,i){var b=$('tb'+i);if(b){b.style.width=(v*100/mx)+'%';$('tn'+i).textContent=v}})}
   if(d.gk==='reflejos')d.el.forEach(function(x,i){var p=$('cp'+i);if(p)p.style.opacity=x?.3:1})}}
@@ -192,7 +196,7 @@ $('app').addEventListener('pointerdown',function(ev){var b=ev.target.closest&&ev
  else if(!elim&&!rfDone){if(now<dlGo){elim=true;b.className='rfb dq';b.textContent='😵 Te adelantaste'}else{rfDone=true;b.textContent='✅ ¡Listo!'}try{conn.send({rf:1})}catch(x){}}});
 setInterval(function(){if(!S)return;var now=Date.now(),l=Math.max(0,dl-now);
  if($('tm'))$('tm').textContent=Math.ceil(l/1000);if($('tt'))$('tt').textContent=Math.ceil(l/1000);if($('pb'))$('pb').style.width=Math.min(100,l/(S.dur*10))+'%';
- if(H&&S.ph==='vote'&&Math.ceil(l/1000)===5&&warnK!==vk){warnK=vk;speak('¡Cinco segundos!',0)}
+ if(H&&S.ph==='vote'){var sc=Math.ceil(l/1000),wk=vk+sc;if(wk!==warnK){if(sc===15&&S.dur>20){warnK=wk;speak('¡Quedan quince segundos!',0)}else if(sc===5){warnK=wk;speak('¡Cinco segundos, apúrense!',0)}else if(sc===3){warnK=wk;speak('¡Tres, dos, uno!',0)}}}
  if(S.ph==='game'){var g=$('gc');
   if(S.gk==='taps'){var w=dlPlay-now;if(g)g.textContent=w>0?Math.ceil(w/1000):(l>0?Math.ceil(l/1000)+' s':'¡FIN!')}
   else if(S.gk==='reflejos'){var r=$('rfb');if(g)g.textContent='';if(r&&!elim&&!rfDone){var wait=dlGo>now;r.className='rfb '+(wait?'red':'green');r.textContent=wait?'ESPERA…':'¡YA!'}if(H&&dlGo<=now&&!goSpoken){goSpoken=1;speak('¡Ya!',1)}}
