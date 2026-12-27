@@ -260,8 +260,8 @@ function gameH(d){var cl=d.cl||[],isC=!H&&me&&cl.indexOf(me.a+' '+me.n)>=0,h='<d
  return h+(H?'<button class="btn s" onclick="act(\'skip\')">⏭ Saltar</button>':'')+'</div>'}
 function winH(d){var cols=d.cols||[],h='<div class="c"><span class="badge">'+e(d.q.c)+'</span><h2>'+e(d.q.t)+'</h2><div class="chart">';
  cols.forEach(function(r,i){var p=Math.max(8,Math.round(r[1]*100/(d.mx||1))),s=r[0].indexOf(' ');h+='<div class="col" id="cl'+i+'"><div class="cv">'+r[1]+(r[1]==1?' voto':' votos')+'</div><div class="cb" style="--p:'+p+'"></div><div class="cn"><span>'+e(r[0].slice(0,s))+'</span>'+e(r[0].slice(s+1))+'</div></div>'});
- return h+'</div><div class="wbox" id="wbox"><div class="trophy">🏆</div><span class="logro">¡LOGRO DESBLOQUEADO!</span><div class="win">'+e(d.wt)+'</div><div class="m">'+(d.how?'Ganó el desempate: '+e(d.how):(d.wv?d.wv+' votos de '+d.tot:''))+'</div></div></div>'}
-function endH(d){return '<div class="c"><h1>🎉 Resultados finales</h1><ol>'+(d.fin||[]).map(function(f){return '<li><b>'+e(f[0])+'</b><br>🏆 '+e(f[1])+(f[2]?' ('+f[2]+' votos)':'')+(f[3]?' · '+e(f[3]):'')+'</li>'}).join('')+'</ol>'+(H?'<button class="btn" onclick="act(\'reset\')">Volver al inicio</button>':'')+'</div>'}
+ return h+'</div><div class="wbox" id="wbox"><div class="trophy">🏆</div><span class="logro">¡LOGRO DESBLOQUEADO!</span><div class="win">'+e(d.wt)+'</div><div class="m">'+(d.how?'Ganó el desempate: '+e(d.how):(d.wv?d.wv+(d.wv==1?' voto':' votos')+' de '+d.tot:''))+'</div></div></div>'}
+function endH(d){return '<div class="c"><h1>🎉 Resultados finales</h1><ol>'+(d.fin||[]).map(function(f){return '<li><b>'+e(f[0])+'</b><br>🏆 '+e(f[1])+(f[2]?' ('+f[2]+(f[2]==1?' voto':' votos')+')':'')+(f[3]?' · '+e(f[3]):'')+'</li>'}).join('')+'</ol>'+(H?'<button class="btn" onclick="act(\'reset\')">Volver al inicio</button>':'')+'</div>'}
 function build(){var d=S,h,ct=d.q?CATS.filter(function(x){return x.c===d.q.c})[0]:null;myTaps=0;elim=false;rfDone=false;goSpoken=0;
  theme(ct&&d.ph!=='lobby'&&d.ph!=='end'&&d.ph!=='show'?ct.k:['#7c4dff','#ff4fa3']);
  if(d.ph==='lobby')h=H?lobbyH():'<div class="c"><h1>🎉 ¡Estás dentro!</h1><p class="m">Esperando a que el anfitrión empiece…<br>Tu voto es anónimo.</p><div class="pls" id="pls"></div></div>';
@@ -270,7 +270,7 @@ function build(){var d=S,h,ct=d.q?CATS.filter(function(x){return x.c===d.q.c})[0
  if(H&&d.ph==='lobby'){var u=location.href.split('#')[0]+'#'+code;$('url').textContent=u;if(window.QRCode)new QRCode($('qr'),{text:u,width:190,height:190})}}
 function upd(){var d=S;if($('pl'))$('pl').textContent=d.pl||0;if($('vc'))$('vc').textContent=d.vc||0;
  var pg=$('pls');if(pg){var h=(d.pls||[]).map(function(p){return '<div class="pl"><span class="av">'+e(p[0])+'</span>'+e(p[1])+'</div>'}).join('');if(pg.dataset.h!==h){pg.dataset.h=h;pg.innerHTML=h}}
- if(H&&d.ph==='lobby'){var np=(d.pls||[]).length;if(np>lastNp&&window.speechSynthesis&&!speechSynthesis.speaking)pres('happy','wave');speak(rnd(['¡Ya llegó ','¡Miren quién llegó: ','¡Bienvenido '])+d.pls[np-1][1]+'!',0);lastNp=np}
+ if(H&&d.ph==='lobby'){var np=(d.pls||[]).length;if(np>lastNp&&window.speechSynthesis&&!speechSynthesis.speaking){pres('happy','wave');speak(rnd(['¡Ya llegó ','¡Miren quién llegó: ','¡Bienvenido '])+d.pls[np-1][1]+'!',0)}lastNp=np}
  if(!H&&d.ph==='vote'){document.querySelectorAll('.opt').forEach(function(b){b.classList.toggle('me2',+b.dataset.i===mine)});$('inf').textContent=mine>=0?'✅ Voto guardado. Puedes cambiarlo hasta que acabe el tiempo.':'Elige una opción. Tu voto es anónimo.'}
  if(d.ph==='game'){if(d.gk==='taps'){var tp=d.taps||[],mx=Math.max.apply(null,tp.concat([1]));tp.forEach(function(v,i){var b=$('tb'+i);if(b){b.style.width=(v*100/mx)+'%';$('tn'+i).textContent=v}})}
   if(d.gk==='reflejos')(d.el||[]).forEach(function(x,i){var p=$('cp'+i);if(p)p.style.opacity=x?.3:1})}}
