@@ -183,68 +183,43 @@ function updMe(){var m=$('me');if(H||!me){m.hidden=true;document.body.classList.
 function chg(){if(H||!confirm('¿Cambiar de personaje?'))return;me=null;sessionStorage.removeItem('vme');R.child('pf/'+tok).remove();R.child('join/'+tok).remove();vk='';updMe();if(S)render()}
 
 /* ===== NARRADOR (solo en la pantalla del anfitrión) ===== */
-var VOICES=[],spTok=0,spQ=[],spBusy=0,ttsA=null,tcache={},TTS='',SND=true,AC=null;
-try{TTS=localStorage.getItem('vtts')||'';SND=localStorage.getItem('vsnd')!=='0'}catch(x){}
-var STY={norm:{r:.98,p:1.06,z:450},hype:{r:1.0,p:1.12,z:450},susp:{r:.84,p:.88,z:1000},win:{r:1.0,p:1.2,z:650},calm:{r:.9,p:1.0,z:750},tie:{r:1.05,p:1.2,z:800}};
-function vscore(v){var n=v.name||'',l=v.lang||'',s=0;if(!/^es/i.test(l))return -999;
- if(/es[-_]MX/i.test(l))s+=30;else if(/es[-_]US/i.test(l))s+=22;else if(/es[-_]ES/i.test(l))s+=10;
- if(/natural|neural|online|premium|enhanced|mejorada|siri/i.test(n))s+=60;
- if(/jorge|ra[uú]l|diego|juan|carlos|pablo|[aá]lvaro|enrique|andr[eé]s|gonzalo|miguel|jaime|tom[aá]s|male|hombre|alberto|arnau|dario|d[aá]rio/i.test(n))s+=35;
- if(/paulina|m[oó]nica|sabina|helena|laura|paloma|dalia|elvira|luc[ií]a|marisol|sof[ií]a|female|mujer|elena|camila|ximena|marina/i.test(n))s-=45;
- if(/google/i.test(n))s-=10;return s}
-function pickVoice(){if(!window.speechSynthesis)return;var v=speechSynthesis.getVoices().filter(function(x){return vscore(x)>-999});v.sort(function(a,b){return vscore(b)-vscore(a)});VOICES=v;
+var VOICES=[],SND=true,AC=null;
+try{SND=localStorage.getItem('vsnd')!=='0'}catch(x){}
+/* ===== NARRADOR: voces nativas del navegador (SpeechSynthesisUtterance) ===== */
+var RATE=1.15,PITCH=1.0,VOL=1.0;
+function pickVoice(){if(!window.speechSynthesis)return;var v=speechSynthesis.getVoices().filter(function(x){return /^es/i.test(x.lang)});VOICES=v;
  var sv='';try{sv=localStorage.getItem('vvoice')||''}catch(x){}
- voice=v.filter(function(x){return x.name===sv})[0]||v[0]||null;fillVsel()}
+ voice=v.filter(function(x){return x.name===sv})[0]||v.filter(function(x){return /m[oó]nica/i.test(x.name)})[0]||v.filter(function(x){return /es[-_]MX/i.test(x.lang)})[0]||v[0]||null;fillVsel()}
 function fillVsel(){var s=$('vsel');if(!s)return;if(s.options.length!==VOICES.length){s.innerHTML=VOICES.map(function(v,i){return '<option value="'+i+'">'+e(v.name)+' ('+e(v.lang)+')</option>'}).join('')||'<option>(sin voces en español: se usará la del sistema)</option>'}
  var i=VOICES.indexOf(voice);if(i>=0)s.value=i}
 function setVoice(i){var v=VOICES[+i];if(v){voice=v;try{localStorage.setItem('vvoice',v.name)}catch(x){}testVoice()}}
-function setTts(u){TTS=String(u||'').trim();try{localStorage.setItem('vtts',TTS)}catch(x){}}
 function setSnd(v){SND=!!v;try{localStorage.setItem('vsnd',v?'1':'0')}catch(x){}if(v){acInit();sfx('tick')}}
 if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
 function clean(s){return String(s).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u200D]/gu,'').replace(/\s+/g,' ').trim()}
 /* sonidos opcionales (WebAudio, solo anfitrión) */
-function acInit(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();if(!ttsA){ttsA=new Audio();ttsA.preload='auto'}}catch(x){}}
+function acInit(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(x){}}
 function tone(f,d,t0,ty,v){var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+t0;o.type=ty||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v||.15,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}
 function sfx(k){if(!H||!SND||!AC)return;try{if(k==='tick')tone(1100,.05,0,'square',.07);else if(k==='win'){[523,659,784,1047].forEach(function(f,i){tone(f,.35,i*.12,'triangle',.16)});tone(1318,.9,.5,'triangle',.16)}else if(k==='drum'){for(var i=0;i<14;i++)tone(110+i*5,.09,i*.1,'sawtooth',.05)}}catch(x){}}
-/* ===== NARRADOR: cola de frases, pausas dramáticas, estilos y voz IA opcional ===== */
-function speak(t,now,o){if(!H)return;o=o||{};var sty=STY[o.sty]?o.sty:'norm';
- if(!o.nb)bub(o.bb||(t.length>150?t.slice(0,150)+'…':t));
- if(now){spTok++;spQ=[];spBusy=0;try{speechSynthesis.cancel()}catch(x){}try{if(ttsA)ttsA.pause()}catch(x){}setTalk(0)}
- spQ.push({t:t,o:o,sty:sty,tk:spTok});pump()}
-function pump(){if(spBusy||!spQ.length)return;var j=spQ.shift();if(j.tk!==spTok){pump();return}spBusy=1;
- var fd=0,sf=0,wd;function st(){if(!sf){sf=1;setTalk(1);if(j.o.st)j.o.st()}}
- function fin(){if(fd)return;fd=1;clearTimeout(wd);if(j.tk!==spTok)return;setTalk(0);spBusy=0;if(j.o.en)j.o.en();pump()}
- wd=setTimeout(fin,Math.max(6000,j.t.length*130+4000));
- if(!NARR){st();setTimeout(fin,j.o.nb?Math.max(3500,j.t.length*70):Math.min(4000,j.t.length*55));return}
- if(TTS&&window.fetch){remote(j,st,fin);return}
- bspeak(j,st,fin)}
-function bspeak(j,st,fin){if(!window.speechSynthesis){st();setTimeout(fin,Math.min(4000,j.t.length*55));return}
- var parts=String(j.t).split(/\s*(?:\.\.\.|…)\s*/).map(clean).filter(function(x){return x.length>1}),i=0,B=STY[j.sty];if(!parts.length){fin();return}
- (function nxt(){if(j.tk!==spTok)return;if(i>=parts.length){fin();return}var p=parts[i],u=new SpeechSynthesisUtterance(p);
-  u.lang='es-MX';if(voice){u.voice=voice;u.lang=voice.lang}
-  var ex=/!\s*$/.test(p),qs=/\?\s*$/.test(p);u.rate=B.r*(0.97+Math.random()*.06)*(ex?1.03:1);u.pitch=Math.min(2,B.p+(i%2?.04:-.02)+(ex?.06:0)+(qs?.05:0));u.volume=1;
-  u.onstart=st;u.onend=u.onerror=function(){if(j.tk!==spTok)return;i++;if(i<parts.length)setTimeout(nxt,B.z);else nxt()};
-  try{speechSynthesis.speak(u)}catch(x){fin()}})()}
-function remote(j,st,fin){var key=j.sty+'|'+j.t,pr=tcache[key];
- if(!pr){var ac=new AbortController(),to=setTimeout(function(){ac.abort()},10000);
-  pr=tcache[key]=fetch(TTS,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:clean(j.t.replace(/\.\.\.|…/g,'... ')),style:j.sty}),signal:ac.signal}).then(function(r){clearTimeout(to);if(!r.ok)throw 0;return r.blob()}).then(function(b){return URL.createObjectURL(b)});
-  pr.catch(function(){delete tcache[key]})}
- pr.then(function(u){if(j.tk!==spTok)return;if(!ttsA)ttsA=new Audio();ttsA.onplay=st;ttsA.onended=fin;ttsA.onerror=function(){bspeak(j,st,fin)};ttsA.src=u;var p=ttsA.play();if(p&&p.catch)p.catch(function(){bspeak(j,st,fin)})}).catch(function(){if(j.tk===spTok)bspeak(j,st,fin)})}
-function testVoice(){acInit();speak('¡Damas y caballeros, bienvenidos a los Vázquez Awards 2026!... Esta noche, alguien se llevará la insignia... ¡y ese alguien puede ser usted!',1,{sty:'hype'});speak('Y el ganador es...... ¡Tú!',0,{sty:'win'})}
+/* Una sola configuración de velocidad/tono/volumen para TODAS las frases */
+function speak(t,now,o){if(!H)return;o=o||{};if(!o.nb)bub(o.bb||(t.length>150?t.slice(0,150)+'…':t));
+ if(!NARR||!window.speechSynthesis){setTalk(1);if(o.st)o.st();setTimeout(function(){setTalk(0);if(o.en)o.en()},o.nb?Math.max(3500,t.length*70):Math.min(4000,t.length*55));return}
+ try{if(now)speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(clean(t));u.lang='es-MX';if(voice){u.voice=voice;u.lang=voice.lang}u.rate=RATE;u.pitch=PITCH;u.volume=VOL;
+  u.onstart=function(){setTalk(1);if(o.st)o.st()};u.onend=u.onerror=function(){if(!speechSynthesis.pending)setTalk(0);if(o.en)o.en()};speechSynthesis.speak(u)}catch(x){if(o.en)o.en()}}
+function testVoice(){acInit();speak('¡Hola familia! ¡Hoy se viene el reto más grande de la historia! ¡Vamos!',1)}
 
 function nomin(d){var o=d.q.o||[];if(o.length&&o.length<=8)return 'Los nominados son... '+o.map(function(l){return l.slice(l.indexOf(' ')+1)}).join(', ')+'.';return '¡Y todos ustedes están nominados!'}
-function narrate(d){if(!H)return;var q=d.q,t='',m='happy',g='show',sty='hype',bb='';
+function narrate(d){if(!H)return;var q=d.q,t='',m='happy',g='show',bb='';
  if(d.ph==='show'){t=rnd(['¡Damas y caballeros, que comience el show!','¡Luces, cámara... y a votar!']);g='show'}
  else if(d.ph==='vote'){g='point';if(d.rv)t=rnd(['¡Desempate, vamos! Solo quedan los finalistas... ¡Voten otra vez! Tienen '+d.dur+' segundos.','¡Esto se puso intenso! Los finalistas se la juegan... ¡Voten ya! '+d.dur+' segundos.']);
   else{var it=d.idx===0?'¡Damas y caballeros, la primera categoría de la noche!':(d.idx===d.n-1&&d.n>1?'¡Última categoría de la noche!':rnd(['¡Siguiente premio de la noche!','¡Atención, atención, llega una nueva categoría!','¡Se viene otra categoría de las grandes!','¡Y ahora, el premio que todos estaban esperando!']));
    t=it+'... '+clean(q.c)+'... '+q.t+'... '+nomin(d)+' ¡Voten ya! Tienen '+d.dur+' segundos.';bb=clean(q.c)+'… ¡Voten ya!'}}
- else if(d.ph==='tie'){t='¡¡NO PUEDE SER!!... ¡Tenemos un empate!... Esto es increíble... Anfitrión: ¿volvemos a votar, jugamos un mini juego o que gire la ruleta?... ¡Tú decides!';m='wow';g='shrug';sty='tie'}
+ else if(d.ph==='tie'){t='¡¡NO PUEDE SER!!... ¡Tenemos un empate!... Esto es increíble... Anfitrión: ¿volvemos a votar, jugamos un mini juego o que gire la ruleta?... ¡Tú decides!';m='wow';g='shrug'}
  else if(d.ph==='game'){g='cheer';t={ruleta:'¡Que gire la ruleta!... Solo los empatados están en ella... ¡El destino decidirá!',taps:'¡Duelo de dedos! Quien toque más rápido se lleva todo... Tres... dos... uno... ¡Toquen, toquen, toquen, a máxima velocidad!',reflejos:'¡Duelo de reflejos! Cuando la pantalla se ponga verde, ¡toquen! Pero si se adelantan... ¡quedan eliminados!... Atentos...'}[d.gk]}
  else if(d.ph==='win'){t=d.wv?(d.how?'¡El duelo terminó! ¡Vamos a los resultados!':'¡Se cierran las votaciones! ¡Vamos a los resultados!'):'¡Se cierran las votaciones! Nadie votó... ¿Están dormidos? ¡Despierten, familia!';if(!d.wv){m='sad'}}
- else if(d.ph==='susp'){t='¡Y ese fue el último reto!... Pero esperen... todavía no se vayan... Falta un reconocimiento muy, muy especial... Prepárense...';m='think';g='drum';sty='susp'}
+ else if(d.ph==='susp'){t='¡Y ese fue el último reto!... Pero esperen... todavía no se vayan... Falta un reconocimiento muy, muy especial... Prepárense...';m='think';g='drum'}
  else if(d.ph==='hom'){homStart();return}
  else if(d.ph==='end'){t='¡Esto fue ÉPICO! Gracias por jugar, familia... Revisen sus medallas en sus celulares. ¡Feliz año nuevo!';m='laugh';g='cheer'}
- if(t){pres(m,g);speak(t,1,{sty:sty,bb:bb})}}
+ if(t){pres(m,g);speak(t,1,{bb:bb})}}
 
 
 function norm(x){return String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
@@ -254,7 +229,7 @@ function homStart(){var i=0,my=++homAb;homT=[];bub('');pres('happy','ok');
  function nx(){if(my!==homAb)return;if(i>=HOMS.length){done();return}var k=i++,fired=0;
   function st(){if(fired||my!==homAb)return;fired=1;D.hi=k;loopOnce(1);if(k===HMM-1)pres('wow','cheer');if(k>=HMM)pres('happy','ok')}
   function en(){if(my!==homAb||nx.k===k)return;st();nx.k=k;homT.push(setTimeout(nx,k===HMM-1?4000:(k===HMM-2?1800:(k===HOMS.length-1?1200:600))))}
-  speak(HOMS[k],0,{nb:1,sty:'calm',st:st,en:en})}
+  speak(HOMS[k],0,{nb:1,st:st,en:en})}
  nx()}
 /* ===== ANFITRIÓN: decide las fases y publica el estado en Firebase ===== */
 var D={qs:[],tv:30,tw:10,idx:-1,ph:'lobby',end:0,votes:{},game:null,gid:''},CFG={tv:30,tw:10};
@@ -348,7 +323,7 @@ function bub(t){var b=$('bub');if(!b)return;b.textContent=t;b.hidden=!t;b.classL
 function wipe(c){var w=document.createElement('div');w.className='wipe';w.style.background='linear-gradient(90deg,'+c+',#ffd400)';document.body.appendChild(w);setTimeout(function(){w.remove()},1200)}
 function theme(k){document.documentElement.style.setProperty('--pri',k[0]);document.documentElement.style.setProperty('--pri2',k[1])}
 function endSplash(){var sp=$('splash');if(!sp)return;sp.classList.add('out');setTimeout(function(){sp.remove()},700);
- if(H){initPres();$('pw').hidden=false;document.body.classList.add('h');pres('happy','wave');speak('¡Damas y caballeros, buenas noches!... Soy '+PRES+', su presentador... ¡Y les doy la bienvenida a los Vázquez Awards 2026!... Escaneen el código y únanse al show.',1,{sty:'hype'})}}
+ if(H){initPres();$('pw').hidden=false;document.body.classList.add('h');pres('happy','wave');speak('¡Damas y caballeros, buenas noches!... Soy '+PRES+', su presentador... ¡Y les doy la bienvenida a los Vázquez Awards 2026!... Escaneen el código y únanse al show.',1,{})}}
 var vDone=0;function endVid(){if(vDone)return;vDone=1;var v=$('iv');try{v.pause()}catch(x){}$('vid').classList.add('out');setTimeout(function(){$('vid').hidden=true},600);endSplash()}
 function splashGo(){var v=$('iv');$('sgo').disabled=true;
  try{if(window.speechSynthesis){var u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(x){}
@@ -357,14 +332,14 @@ function splashGo(){var v=$('iv');$('sgo').disabled=true;
  setTimeout(function(){if(!vDone&&v.readyState===0)endVid()},8000)}
 function winNarr(now,t0,wS,cols){var k=vk+':';
  for(var i=0;i<cols.length;i++){if(now>=t0+INTRO+i*PER&&!ws[k+i]){ws[k+i]=1;pres('happy','point');speak(clean(cols[i][0])+'... '+cols[i][1]+(cols[i][1]==1?' voto':' votos'),1)}}
- var sT=t0+INTRO+cols.length*PER;if(cols.length&&now>=sT&&!ws[k+'s']){ws[k+'s']=1;pres('think','drum');speak(rnd(['¡Y el ganador '+(S.how?'del duelo':'de esta categoría')+' es...!... ...','Y el premio es para...... ...','Redoble de tambores...... ¡Y el ganador es!... ...']),1,{sty:'susp'});sfx('drum')}
- if(now>=wS&&!ws[k+'w']){ws[k+'w']=1;if(S.wv){pres('wow','cheer');speak('¡'+S.wt+'!... '+(S.how?'':'¡Con '+S.wv+(S.wv==1?' voto':' votos')+'! ')+rnd(['¡Felicidades! ¡Se lleva la insignia!','¡Un aplauso para el ganador!','¡Increíble! ¡Insignia desbloqueada!']),1,{sty:'win'});sfx('win')}}}
+ var sT=t0+INTRO+cols.length*PER;if(cols.length&&now>=sT&&!ws[k+'s']){ws[k+'s']=1;pres('think','drum');speak(rnd(['¡Y el ganador '+(S.how?'del duelo':'de esta categoría')+' es...!... ...','Y el premio es para...... ...','Redoble de tambores...... ¡Y el ganador es!... ...']),1,{});sfx('drum')}
+ if(now>=wS&&!ws[k+'w']){ws[k+'w']=1;if(S.wv){pres('wow','cheer');speak('¡'+S.wt+'!... '+(S.how?'':'¡Con '+S.wv+(S.wv==1?' voto':' votos')+'! ')+rnd(['¡Felicidades! ¡Se lleva la insignia!','¡Un aplauso para el ganador!','¡Increíble! ¡Insignia desbloqueada!']),1,{});sfx('win')}}}
 
 /* ===== PANTALLAS ===== */
 function plH(l,id){var s=l.indexOf(' ');return '<div class="pl" id="'+id+'"><span class="av">'+e(l.slice(0,s))+'</span>'+e(l.slice(s+1))+'</div>'}
 function optH(n,i,t){var s=n.indexOf(' ');return '<'+t+' class="opt" data-i="'+i+'"><span class="av">'+e(n.slice(0,s))+'</span>'+e(n.slice(s+1))+'</'+t+'>'}
 function profH(){return '<div class="c"><h1>¡Bienvenido!</h1><p class="m">Elige tu personaje</p><div class="avs">'+AVS.map(function(a){return '<button data-a="'+a+'" class="'+(a===selAv?'sel':'')+'">'+a+'</button>'}).join('')+'</div><input id="nm" maxlength="14" placeholder="Tu nombre o apodo (vacío = te doy uno)"><button class="btn" id="go">Entrar</button></div>'}
-function lobbyH(){return '<div class="c"><h1>🏆 Vázquez Awards 2026</h1><p class="m">Escanea el código o entra al link desde tu teléfono:</p><div id="qr"></div><div class="url" id="url"></div><div class="code">'+e(code)+'</div><p class="big"><b id="pl">0</b> conectados</p><div class="pls" id="pls"></div></div><div class="card"><b>Categorías</b> <span class="m" id="ckn"></span><div style="margin:8px 0"><button class="btn s" onclick="ckAll(1)">Todas</button><button class="btn s" onclick="ckAll(0)">Ninguna</button><button class="btn s" onclick="ckRnd(15)">15 al azar</button></div><div class="cats">'+CATS.map(function(x,i){return '<label><input type="checkbox" class="ck" value="'+i+'" checked onchange="ckUpd()">'+e(x.c)+'</label>'}).join('')+'</div><div class="two"><label>Segundos para votar<input id="tv" type="number" value="'+CFG.tv+'" onchange="ckUpd()"></label><label>Segundos que se queda el ganador<input id="tw" type="number" value="'+CFG.tw+'"></label></div><div class="vbox"><b>🎙️ Voz del presentador</b><p style="margin:6px 0"><label style="display:inline-block;margin-right:12px"><input type="checkbox" style="width:auto" '+(NARR?'checked':'')+' onchange="NARR=this.checked"> Narrador activado</label><label style="display:inline-block"><input type="checkbox" style="width:auto" '+(SND?'checked':'')+' onchange="setSnd(this.checked)"> 🔔 Sonidos</label></p><label>Voz<select id="vsel" onchange="setVoice(this.value)"></select></label><p class="m" style="font-size:.8rem;margin:4px 0">Tip: en Chrome/Edge elige una voz que diga <b>Natural</b> u <b>Online</b> (ej. Microsoft Jorge). Suenan mucho más reales.</p><label>Voz IA (opcional): URL de tu proxy<input id="vtts" placeholder="https://tu-worker.workers.dev" value="'+e(TTS)+'" onchange="setTts(this.value)"></label><button class="btn s" onclick="testVoice()">▶ Probar voz</button></div><button class="btn" onclick="start()">▶ Empezar</button></div>'}
+function lobbyH(){return '<div class="c"><h1>🏆 Vázquez Awards 2026</h1><p class="m">Escanea el código o entra al link desde tu teléfono:</p><div id="qr"></div><div class="url" id="url"></div><div class="code">'+e(code)+'</div><p class="big"><b id="pl">0</b> conectados</p><div class="pls" id="pls"></div></div><div class="card"><b>Categorías</b> <span class="m" id="ckn"></span><div style="margin:8px 0"><button class="btn s" onclick="ckAll(1)">Todas</button><button class="btn s" onclick="ckAll(0)">Ninguna</button><button class="btn s" onclick="ckRnd(15)">15 al azar</button></div><div class="cats">'+CATS.map(function(x,i){return '<label><input type="checkbox" class="ck" value="'+i+'" checked onchange="ckUpd()">'+e(x.c)+'</label>'}).join('')+'</div><div class="two"><label>Segundos para votar<input id="tv" type="number" value="'+CFG.tv+'" onchange="ckUpd()"></label><label>Segundos que se queda el ganador<input id="tw" type="number" value="'+CFG.tw+'"></label></div><div class="vbox"><b>🎙️ Voz del presentador</b><p style="margin:6px 0"><label style="display:inline-block;margin-right:12px"><input type="checkbox" style="width:auto" '+(NARR?'checked':'')+' onchange="NARR=this.checked"> Narrador activado</label><label style="display:inline-block"><input type="checkbox" style="width:auto" '+(SND?'checked':'')+' onchange="setSnd(this.checked)"> 🔔 Sonidos</label></p><label>Voz<select id="vsel" onchange="setVoice(this.value)"></select></label><button class="btn s" onclick="testVoice()">▶ Probar voz</button></div><button class="btn" onclick="start()">▶ Empezar</button></div>'}
 function ckUpd(){var n=document.querySelectorAll('.ck:checked').length,tv=+($('tv')&&$('tv').value)||30,tw=+($('tw')&&$('tw').value)||10;if($('ckn'))$('ckn').textContent='· '+n+' elegidas · aprox. '+Math.round(n*(tv+tw+14)/60)+' min'}
 function ckAll(v){document.querySelectorAll('.ck').forEach(function(x){x.checked=!!v});ckUpd()}
 function ckRnd(k){var a=CATS.map(function(x,i){return i}).sort(function(){return Math.random()-.5}).slice(0,k);document.querySelectorAll('.ck').forEach(function(x){x.checked=a.indexOf(+x.value)>=0});ckUpd()}
@@ -384,7 +359,7 @@ function startWheel(){if(wOn)return;wOn=true;wLast=-1;wEnd=0;
   var cl=S.cl||[],n=cl.length;if(n){var T=Math.PI*2,seg=T/n,sp=S.spd||8000,p=Math.max(0,Math.min(1,(Date.now()-dlPlay)/sp)),ez=1-Math.pow(1-p,4),thf=T*6-((S.rw||0)+(S.ro||.5))*seg,th=thf*ez;
    wheelDraw(cv,th,cl);var idx=Math.floor((((-th)%T)+T)%T/seg);if(idx!==wLast){if(wLast>=0&&p<1)sfx('tick');wLast=idx}
    if(p>=1&&!wEnd){wEnd=1;var w=cl[S.rw]||'',nm=w.slice(w.indexOf(' ')+1),r=$('rwn');if(r)r.innerHTML='🎉 ¡Ganó <b>'+e(w)+'</b>!';
-    if(H){sfx('win');confetti();pres('wow','cheer');speak('¡La ruleta ha hablado!... ¡Y el ganador del desempate es... '+nm+'!',1,{sty:'win'})}}}
+    if(H){sfx('win');confetti();pres('wow','cheer');speak('¡La ruleta ha hablado!... ¡Y el ganador del desempate es... '+nm+'!',1,{})}}}
   requestAnimationFrame(f)})()}
 function hearts(n){var E=['💛','🤍','✨','💖'];for(var i=0;i<n;i++){var c=document.createElement('span');c.className='fh';c.textContent=E[i%4];c.style.left=Math.random()*100+'vw';c.style.animationDuration=(5+Math.random()*4)+'s';c.style.animationDelay=Math.random()*1.5+'s';document.body.appendChild(c);setTimeout(function(x){x.remove()},11000,c)}}
 function rndc(a){try{var b=new Uint32Array(1);crypto.getRandomValues(b);return a[b[0]%a.length]}catch(x){return rnd(a)}}
@@ -493,7 +468,7 @@ function upd(){var d=S;bpRender();if($('pl'))$('pl').textContent=d.pl||0;if($('v
  if(H&&d.ph==='lobby'&&$('ckn')&&!$('ckn').textContent)ckUpd();
  if(H&&d.ph==='lobby'&&$('vsel'))fillVsel();
  var pg=$('pls');if(pg){var h=(d.pls||[]).map(function(p){return '<div class="pl"><span class="av">'+e(p[0])+'</span>'+e(p[1])+'</div>'}).join('');if(pg.dataset.h!==h){pg.dataset.h=h;pg.innerHTML=h}}
- if(H&&d.ph==='lobby'){var np=(d.pls||[]).length;if(np>lastNp&&!spBusy){pres('happy','wave');speak(rnd(['¡Ya llegó ','¡Miren quién llegó: ','¡Bienvenido '])+d.pls[np-1][1]+'!',0)}lastNp=np}
+ if(H&&d.ph==='lobby'){var np=(d.pls||[]).length;if(np>lastNp&&window.speechSynthesis&&!speechSynthesis.speaking){pres('happy','wave');speak(rnd(['¡Ya llegó ','¡Miren quién llegó: ','¡Bienvenido '])+d.pls[np-1][1]+'!',0)}lastNp=np}
  if(!H&&d.ph==='vote'){document.querySelectorAll('.opt').forEach(function(b){b.classList.toggle('me2',+b.dataset.i===mine)});$('inf').textContent=mine>=0?'✅ Voto guardado. Puedes cambiarlo hasta que acabe el tiempo.':'Elige una opción. Tu voto es anónimo.'}
  if(d.ph==='game'){if(d.gk==='taps'){var tp=d.taps||[],mx=Math.max.apply(null,tp.concat([1]));tp.forEach(function(v,i){var b=$('tb'+i);if(b){b.style.width=(v*100/mx)+'%';$('tn'+i).textContent=v}})}
   if(d.gk==='reflejos')(d.el||[]).forEach(function(x,i){var p=$('cp'+i);if(p)p.style.opacity=x?.3:1})}}
@@ -514,7 +489,7 @@ setInterval(function(){if(tapDirty&&!H&&S&&S.ph==='game'){tapDirty=false;R.child
 setInterval(function(){if(!S)return;var now=Date.now(),l=Math.max(0,dl-now);
  if($('tm'))$('tm').textContent=Math.ceil(l/1000);if($('tt'))$('tt').textContent=Math.ceil(l/1000);
  var rg=$('rg');if(rg){rg.style.strokeDashoffset=326.7*(1-Math.min(1,l/(S.dur*1000)));rg.classList.toggle('low',l<5000)}
- if(H&&S.ph==='vote'){var sc=Math.ceil(l/1000),wk=vk+sc;if(wk!==warnK){if(sc===15&&S.dur>20){warnK=wk;speak('¡Quedan quince segundos!',0,{sty:'hype'})}else if(sc===5){warnK=wk;speak('¡Cinco segundos, apúrense!',0,{sty:'hype'})}else if(sc===3){warnK=wk;speak('¡Tres... dos... uno!',0,{sty:'hype'})}}}
+ if(H&&S.ph==='vote'){var sc=Math.ceil(l/1000),wk=vk+sc;if(wk!==warnK){if(sc===15&&S.dur>20){warnK=wk;speak('¡Quedan quince segundos!',0,{})}else if(sc===5){warnK=wk;speak('¡Cinco segundos, apúrense!',0,{})}else if(sc===3){warnK=wk;speak('¡Tres... dos... uno!',0,{})}}}
  if(S.ph==='win'&&!pend){var t0=S.t0S-off,wS=S.wS-off,cols=S.cols||[];
   for(var i=0;i<cols.length;i++){var c0=$('cl'+i);if(c0&&now>=t0+INTRO+i*PER&&!c0.classList.contains('show'))c0.classList.add('show')}
   var wb=$('wbox');if(wb&&now>=wS&&!wb.classList.contains('show')){wb.classList.add('show');var wi=cols.length-1;for(var j=0;j<cols.length;j++)if(cols[j][0]===S.wt)wi=j;var wc=$('cl'+wi);if(wc)wc.classList.add('win');if(S.wv)confetti()}
